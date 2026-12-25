@@ -1,0 +1,249 @@
+\documentclass[11pt,a4paper]{article}
+% Standalone source: compile twice with pdflatex.
+% Standard Computer Modern Type 1 maps also work in minimal TeX installations.
+\ifdefined\pdfmapfile
+\pdfmapfile{=cm.map}
+\pdfmapfile{+cmextra.map}
+\pdfmapfile{+latxfont.map}
+\pdfmapfile{+symbols.map}
+\fi
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,tabularx,array}
+\usepackage[a4paper,top=24mm,bottom=25mm,left=25mm,right=25mm,headheight=15pt]{geometry}
+\usepackage{microtype,xcolor,fancyhdr,titlesec,enumitem,tikz,pgfplots}
+\usetikzlibrary{arrows.meta,positioning,calc,patterns,decorations.pathreplacing}
+\pgfplotsset{compat=1.18,every axis/.append style={font=\small,
+  tick label style={font=\footnotesize},label style={font=\small},
+  axis line style={black!60}, grid=major, grid style={black!10},
+  legend style={font=\small,draw=none},width=.86\linewidth,height=5.8cm}}
+\definecolor{ink}{HTML}{172C43}
+\definecolor{teal}{HTML}{137A80}
+\definecolor{ochre}{HTML}{B36C35}
+\definecolor{muted}{HTML}{536273}
+\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=teal,breaklinks=true]{hyperref}
+\usepackage{url}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt plus 1pt}
+\setlength{\textfloatsep}{11pt}
+\setlength{\intextsep}{11pt}
+\setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=*,itemsep=3pt,topsep=3pt}
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{.75em}{}
+\titleformat{\subsection}{\large\bfseries\color{teal}}{\thesubsection}{.65em}{}
+\titlespacing*{\section}{0pt}{16pt plus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt plus 1pt}{4pt}
+\newtheorem{proposition}{Proposition}[section]
+\theoremstyle{definition}
+\newtheorem{example}{Worked example}[section]
+\newtheorem{definition}{Definition}[section]
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\abs}[1]{\left|#1\right|}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\trans}{^{\mathsf T}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\note}[2]{%
+  \par\smallskip\noindent\textcolor{teal}{\rule{\linewidth}{0.8pt}}%
+  \par\textbf{\color{ink}#1.}\ #2\par\noindent\textcolor{teal}{\rule{\linewidth}{0.5pt}}\par\smallskip}
+\raggedbottom
+\emergencystretch=2em
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}\textsc{Mathematical study notes}}
+\fancyhead[R]{\small\color{muted}\shorttitle}
+\fancyfoot[L]{\small\color{muted} Repository companion}
+\fancyfoot[R]{\small\color{muted}\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newcommand{\shorttitle}{Lorenz-63 dynamics}
+\hypersetup{pdftitle={The Lorenz system},pdfauthor={Adam James Sheppard}}
+
+\begin{document}
+\thispagestyle{empty}
+\vspace*{10mm}
+{\color{teal}\rule{\linewidth}{2.2pt}}\par
+\vspace{8mm}
+{\large\textsc{\color{muted} Mathematical study notes}}\par
+\vspace{12mm}
+{\fontsize{31}{37}\selectfont\bfseries\color{ink} The Lorenz system\par}
+\vspace{4mm}
+{\Large\color{muted} Nonlinear differential equations, numerical integration and phase-space geometry\par}
+\vspace{12mm}
+{\large Adam James Sheppard\par}
+{\small Repository companion \quad / \quad December 2026\par}
+\vspace{12mm}
+\begin{center}
+\color{ink}\Large
+\[
+\dot{x}=\sigma(y-x),\quad \dot{y}=x(\rho-z)-y,\quad \dot{z}=xy-\beta z.
+\]
+\end{center}
+\vspace{5mm}
+\noindent\textbf{\color{teal}Scope.} Develops the deterministic Lorenz equations from the state-space point of view, derives their principal local properties, and explains exactly what the repaired numerical visualisation computes.
+\vfill
+{\small\color{muted}\textbf{Repository}\par
+\href{https://github.com/AdamJamesSheppard/Lorenz-Attractor-}{\texttt{GitHub repository}}\par
+\vspace{2mm}
+This introductory monograph is an educational companion to the code and research record. Analytic examples and previously reported numerical observations are identified separately. No new scientific qualification is implied.}
+\par\vspace{5mm}{\color{teal}\rule{\linewidth}{0.8pt}}
+\clearpage
+\tableofcontents
+\clearpage
+
+\section{State space and the question of predictability}
+A dynamical system is a rule specifying how a state changes with time. In the present case the state has three real-valued components, so the system evolves in $\R^3$. The Lorenz model arose as a finite-dimensional model of forced dissipative convection \cite{lorenz}; its usefulness here is that the equation is elementary to evaluate but its long-term evolution can be highly sensitive to initial conditions.
+
+For a vector field $f:\R^3\rightarrow\R^3$, consider the initial-value problem
+\begin{equation}
+ \dot u=f(u),\qquad u(0)=u_0,\qquad
+ f(x,y,z)=\begin{pmatrix}
+ \sigma(y-x)\\ x(\rho-z)-y\\ xy-\beta z
+ \end{pmatrix}.
+\end{equation}
+Because $f$ is polynomial it is locally Lipschitz, giving local existence and uniqueness. Global existence is a separate question. For positive $\sigma,\rho,\beta$, the quadratic function
+\[
+ V=\rho x^2+\sigma y^2+\sigma(z-2\rho)^2
+\]
+has derivative
+\begin{align}
+ \dot V&=2\rho x\sigma(y-x)+2\sigma y[x(\rho-z)-y]\\
+ &\quad+2\sigma(z-2\rho)(xy-\beta z)\\
+ &=-2\sigma\{\rho x^2+y^2+\beta(z-\rho)^2-\beta\rho^2\}.
+\end{align}
+The cubic terms cancel. Outside a sufficiently large ellipsoid the derivative is negative. In particular a finite trajectory cannot escape to infinity in finite time; this yields global forward existence. The computation gives a dissipative bound, not a proof of chaos.
+
+\subsection{Equilibria and symmetry}
+Setting $f=0$, the first equation implies $x=y$. The second then gives $x(\rho-1-z)=0$. For $x=0$, the third yields $z=0$. For $\rho>1$ the other two equilibria are
+\[
+ u_{\pm}=(\pm\sqrt{\beta(\rho-1)},\ \pm\sqrt{\beta(\rho-1)},\ \rho-1).
+\]
+The map $(x,y,z)\mapsto(-x,-y,z)$ commutes with the flow, which explains the symmetric pair of lobes in the usual phase-space drawing. This symmetry does not mean every trajectory spends equal time in both lobes.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[>=Latex,scale=.88]
+\draw[->,black!60] (-5,0)--(5,0) node[right]{$x$};
+\draw[->,black!60] (0,-.5)--(0,4.3) node[above]{$z$};
+\draw[dashed,muted] (-4,3.1)--(4,3.1) node[right,black]{$z=\rho-1$};
+\fill[teal] (-2.5,3.1) circle(3pt) node[above left]{$u_-$};
+\fill[teal] (2.5,3.1) circle(3pt) node[above right]{$u_+$};
+\fill[ochre] (0,0) circle(3pt) node[below right]{$u_0$};
+\draw[->,teal,thick] (-1.3,3.1) arc(0:295:1.2 and .72);
+\draw[->,teal,thick] (3.7,3.1) arc(0:295:1.2 and .72);
+\end{tikzpicture}
+\caption{Schematic $x$--$z$ projection of the equilibrium geometry. Arrows are illustrative, not a computed orbit.}
+\end{figure}
+\section{Local stability and volume contraction}
+The Jacobian is
+\[
+ Df(u)=\begin{pmatrix}
+ -\sigma&\sigma&0\\
+ \rho-z&-1&-x\\
+ y&x&-\beta
+ \end{pmatrix}.
+\]
+At the origin one eigenvalue is $-\beta$ and the other two solve
+\[
+ \lambda^2+(\sigma+1)\lambda+\sigma(1-\rho)=0.
+\]
+For $\rho>1$, the product of these two roots is negative, hence the origin is a saddle. The eigenvalues at another equilibrium, rather than the image of a trajectory, determine its local linear stability, provided no eigenvalue has zero real part.
+
+The divergence is constant:
+\[
+ \nabla\cdot f=-(\sigma+1+\beta).
+\]
+If $\Phi_t$ denotes the differentiable flow, Liouville's formula applied to the tangent equation gives
+\[
+ \det(D\Phi_t)=\exp[-(\sigma+1+\beta)t].
+\]
+Thus the volume of a material region contracts exponentially. An individual state can nonetheless separate from a neighbouring state, since contraction in one direction can coexist with expansion in another.
+
+\section{Approximating the evolution}
+Let $u_k$ approximate $u(kh)$. Integrating the differential equation over $[kh,(k+1)h]$ gives
+\[
+ u_{k+1}=u_k+\int_0^h f(u(kh+s))\dd s.
+\]
+The numerical problem is to approximate this integral without already knowing the exact path.
+
+\subsection{Fourth-order Runge--Kutta}
+For the classical four-stage method,
+\begin{align*}
+ k_1&=f(u_k),&
+ k_2&=f(u_k+\tfrac h2 k_1),\\
+ k_3&=f(u_k+\tfrac h2 k_2),&
+ k_4&=f(u_k+hk_3),\\
+ u_{k+1}&=u_k+\tfrac h6(k_1+2k_2+2k_3+k_4).
+\end{align*}
+The midpoint slopes are evaluated at two distinct predicted states. The stages must each use the entire vector. On a fixed finite interval, under sufficient smoothness and bounded derivatives near the exact path, the local truncation error is $O(h^5)$ and global error is $O(h^4)$. The constants depend on the interval and the solution. The claim therefore does not guarantee a faithful individual trajectory at an arbitrarily large final time.
+
+\subsection{Adams predictor and corrector}
+A four-step formula reuses previous derivative values. Writing $f_j=f(u_j)$, the AB4 prediction is
+\[
+ \widetilde u_{k+1}=u_k+\frac h{24}(55f_k-59f_{k-1}+37f_{k-2}-9f_{k-3}).
+\]
+One AM4 correction is
+\[
+ u_{k+1}=u_k+\frac h{24}\{9f(\widetilde u_{k+1})+19f_k-5f_{k-1}+f_{k-2}\}.
+\]
+The first three points must be obtained using a suitable startup method (RK4 in this implementation). Moving forward is essential because the derivative history represents the previous time levels. Correcting one component before evaluating another changes the vector method.
+
+\begin{example}[An invariant test]
+If $x(0)=y(0)=0$, the first two components remain zero by uniqueness; the third obeys $\dot z=-\beta z$, hence $z(t)=z_0e^{-\beta t}$. This provides an exact reference independent of a numerical solver. For the scalar test equation $\dot z=\lambda z$, RK4 has amplification factor
+\[
+ R(q)=1+q+\tfrac{q^2}{2}+\tfrac{q^3}{6}+\tfrac{q^4}{24},\quad q=h\lambda.
+\]
+Comparing $R(q)$ with $e^q$ explains the fifth-order single-step defect.
+\end{example}
+
+\section{Numerical evidence and the visualisation}
+The repository comparison used initial state $(1,1,1)$, the standard parameters $(10,28,8/3)$ and final time $T=1$. DOP853 with tight tolerances served as a numerical reference \cite{scipy}. The endpoint errors were:
+\begin{center}
+\begin{tabular}{r r r}
+\toprule $h$ & RK4 & AB4--AM4\\ \midrule
+0.040 & 0.116169 & 0.579845\\
+0.020 & 0.0036704 & 0.0819582\\
+0.010 & $9.4502\,10^{-5}$ & $4.8937\,10^{-3}$\\
+0.005 & $2.5338\,10^{-6}$ & $1.6843\,10^{-4}$\\
+0.0025 & $1.7172\,10^{-7}$ & $4.9969\,10^{-6}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[xlabel={Step size $h$},ylabel={Endpoint error},legend pos=north west]
+\addplot[teal,mark=*] coordinates{(.04,.116169)(.02,.0036704)(.01,.000094502)(.005,.0000025338)(.0025,.00000017172)};
+\addlegendentry{RK4}
+\addplot[ochre,mark=square*] coordinates{(.04,.579845)(.02,.0819582)(.01,.0048937)(.005,.00016843)(.0025,.0000049969)};
+\addlegendentry{AB4--AM4}
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Previously generated finite-time comparison, plotted from the reported errors. This is a numerical comparison rather than a mathematical proof of method superiority.}
+\end{figure}
+
+A screen coordinate is a representation, not a physical dimension. For an $(x,y)$ projection on a window of width $W$ and height $H$,
+\[
+ X=W\frac{x-x_{\min}}{x_{\max}-x_{\min}},\qquad
+ Y=H\frac{y_{\max}-y}{y_{\max}-y_{\min}}.
+\]
+The inversion reflects the downward direction of screen coordinates. Drawing line segments from the previous point to the current point preserves the temporal order of the approximation.
+
+\section{Repository changes and reproduction}
+The repair to \texttt{LorenzAttractor.py} makes $h=T/N$ rather than ignoring the requested time. It advances the full vector and derivative history forwards, corrects the AB4--AM4 method, checks finite states and fixes the mapping of old and new points to the screen. Pygame remains the interactive visualisation front end; the numerical core can be imported without Pygame.
+
+The fixed-step RK4 method remains the visualisation default because it was the more accurate of the two tested methods on the stated finite-time example. The comparison is reproducible with \texttt{compare\_integrators.py}; \texttt{test\_integrators.py} exercises the invariant subspace, time accounting and coordinate projection.
+
+\note{What this establishes}{The computed trajectories and tests give evidence for the corrected implementation on defined cases. Neither the display of two lobes nor a finite grid study establishes invariant-measure convergence, a Lyapunov spectrum, a global error bound, or long-horizon pointwise predictability.}
+
+\subsection{Further study}
+Compute the two nontrivial equilibrium Jacobians and examine their eigenvalues as $\rho$ changes. Separately, integrate the tangent equation $\dot v=Df(u(t))v$ and investigate the dependence of a finite-time growth rate on integration tolerance. Keep these questions distinct from the aesthetic quality of an attractor image.
+
+\begin{thebibliography}{99}
+\bibitem{lorenz} E. N. Lorenz (1963). Deterministic nonperiodic flow. \emph{Journal of the Atmospheric Sciences}, 20, 130--141. \href{https://journals.ametsoc.org/view/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml}{Original article.}
+\bibitem{scipy} SciPy documentation. \emph{solve\_ivp}: adaptive numerical initial-value solvers, including DOP853. \url{https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html}.
+\end{thebibliography}
+\end{document}

@@ -32,3 +32,9 @@ The graphical application uses Pygame. The numerical tests and comparison are he
 [Reference: SciPy integration methods](https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html).
 
 On the five tested grids, RK4 had a smaller endpoint error than AB4–AM4; at $h=0.005$ the errors were approximately $2.53\times10^{-6}$ and $1.68\times10^{-4}$ respectively. This comparison supports the fixed-step default at the tested parameters, but does not establish a universal ranking.
+
+## Mathematical textbook introduction
+
+[Read the mathematical introduction (PDF)](docs/Textbook-Introduction.pdf) · [LaTeX source](docs/Textbook-Introduction.tex).
+
+The companion develops the mathematical foundations, worked examples, figures, implementation changes and limitations.
