@@ -1,7 +1,9 @@
 import random
-import matplotlib.pyplot 
 import numpy as numpy
-import pygame
+try:
+    import pygame
+except ImportError:
+    pygame = None
 from math import sin, cos
 
 
@@ -9,7 +11,7 @@ class Lorenz:
     def __init__(self):
 
         # initial states for the strange attractor
-        self.MinXvalue, self.MaxXvalue = 30, -30
+        self.MinXvalue, self.MaxXvalue = -30, 30
         self.minYvalue, self.MaxYvalue = -30, 30
         self.minZvalue, self.MaxZvalue = -40, 0
         # initial starting points
@@ -41,214 +43,60 @@ class Lorenz:
     def zt(self, x, y, z, t):
         return (x * y - self.beta * z)
 
-    def Runge_Kutta_Approximation(self, xt, yt, zt, n=100000, T=10000):
-        x = numpy.zeros(n + 1)  # x[k] is the solution at time t[k]
-        y = numpy.zeros(n + 1)  # y[k] is the solution at time t[k]
-        z = numpy.zeros(n + 1)  # z[k] is the solution at time t[k]
-        t = numpy.zeros(n + 1)
-        t = numpy.zeros(n + 1)
-        x[0] = self.initialXvalue
-        y[0] = self.initialYvalue
-        z[0] = self.initialZvalue
-        t[0] = 0
-        dt = 0.001
-        # Compute the approximate solution at equally spaced times.
-        self.approximate(xt, yt, zt, n, x, y, z, t, dt)
+    def integrate(self, xt, yt, zt, n, T, predictor_corrector=False):
+        """Advance the complete vector state at each timestep."""
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ValueError("n must be a positive integer")
+        if not numpy.isfinite(T) or T <= 0:
+            raise ValueError("T must be positive and finite")
+        h = T / n
+        time = numpy.linspace(0.0, T, n + 1)
+        state = numpy.empty((n + 1, 3))
+        state[0] = self.initialXvalue, self.initialYvalue, self.initialZvalue
+        if not numpy.isfinite(state[0]).all():
+            raise ValueError("Initial state must be finite")
 
-        return x, y, z, t
+        def f(u, t):
+            return numpy.asarray([xt(*u, t), yt(*u, t), zt(*u, t)])
 
-    def approximate(self, xt, yt, zt, n, x, y, z, t, dt):
+        derivatives = [f(state[0], 0.0)]
         for k in range(n):
-            t[k+1] = t[k] + dt
+            u, t = state[k], time[k]
+            a = derivatives[-1]
+            if predictor_corrector and k >= 3:
+                # AB4 predictor, AM4 corrector, evaluated at the predicted vector.
+                b, c, d = derivatives[-2], derivatives[-3], derivatives[-4]
+                pred = u + h * (55*a - 59*b + 37*c - 9*d) / 24
+                state[k+1] = u + h * (9*f(pred, t+h) + 19*a - 5*b + c) / 24
+            else:
+                b = f(u + h*a/2, t+h/2)
+                c = f(u + h*b/2, t+h/2)
+                d = f(u + h*c, t+h)
+                state[k+1] = u + h*(a + 2*b + 2*c + d)/6
+            if not numpy.isfinite(state[k+1]).all():
+                raise FloatingPointError(f"Non-finite state at step {k+1}")
+            derivatives.append(f(state[k+1], time[k+1]))
+            derivatives = derivatives[-4:]
+        return (*state.T, time)
 
-            k1 = xt(x[k], y[k], z[k], t[k])
-            l1 = yt(x[k], y[k], z[k], t[k])
-            m1 = zt(x[k], y[k], z[k], t[k])
+    def Runge_Kutta_Approximation(self, xt, yt, zt, n=10000, T=10):
+        return self.integrate(xt, yt, zt, n, T)
 
-            k2 = xt(
-                (
-                    x[k] + 0.5*k1*dt),
-                (
-                    y[k] + 0.5*l1*dt),
-                (
-                    z[k] + 0.5*m1*dt),
-                (
-                    t[k] + dt/2)
-            )
-            l2 = yt(
-                (
-                    x[k] + 0.5*k1*dt),
-                (
-                    y[k] + 0.5*l1*dt),
-                (
-                    z[k] + 0.5*m1*dt),
-                (
-                    t[k] + dt/2))
-            m2 = zt(
-                (
-                    x[k] + 0.5*k1*dt),
-                (
-                    y[k] + 0.5*l1*dt),
-                (
-                    z[k] + 0.5*m1*dt),
-                (t[k] + dt/2)
-            )
-
-            k3 = xt(
-                (
-                    x[k] + 0.5*k2*dt),
-                (
-                    y[k] + 0.5*l2*dt),
-                (
-                    z[k] + 0.5*m2*dt),
-                (t[k] + dt/2))
-            l3 = yt(
-                (
-                    x[k] + 0.5*k2*dt),
-                (
-                    y[k] + 0.5*l2*dt),
-                (
-                    z[k] + 0.5*m2*dt),
-                (t[k] + dt/2)
-            )
-            m3 = zt(
-                (
-                    x[k] + 0.5*k2*dt),
-                (
-                    y[k] + 0.5*l2*dt),
-                (
-                    z[k] + 0.5*m2*dt),
-                (
-                    t[k] + dt/2)
-            )
-
-            k4 = xt(
-                (
-                    x[k] + k3*dt),
-                (
-                    y[k] + l3*dt),
-                (
-                    z[k] + m3*dt),
-                (t[k] + dt)
-            )
-            l4 = yt(
-                (
-                    x[k] + k3*dt),
-                (
-                    y[k] + l3*dt),
-                (
-                    z[k] + m3*dt),
-                (
-                    t[k] + dt)
-            )
-            m4 = zt(
-                (
-                    x[k] + k3*dt),
-                (
-                    y[k] + l3*dt),
-                (
-                    z[k] + m3*dt),
-                (
-                    t[k] + dt)
-            )
-
-            x[k+1] = x[k] + (dt*(k1 + 2*k2 + 2*k3 + k4) / 6)
-            y[k+1] = y[k] + (dt*(l1 + 2*l2 + 2*l3 + l4) / 6)
-            z[k+1] = z[k] + (dt*(m1 + 2*m2 + 2*m3 + m4) / 6)
-
-    def first_round(self, xt, yt, zt, x, y, z, t):
-        f0_dx = xt(x[0], y[0], z[0], t[0])
-        f0_dy = yt(x[0], y[0], z[0], t[0])
-        f0_dz = zt(x[0], y[0], z[0], t[0])
-
-        f1_dx = xt(x[1], y[1], z[1], t[1])
-        f1_dy = yt(x[1], y[1], z[1], t[1])
-        f1_dz = zt(x[1], y[1], z[1], t[1])
-
-        f2_dx = xt(x[2], y[2], z[2], t[2])
-        f2_dy = yt(x[2], y[2], z[2], t[2])
-        f2_dz = zt(x[2], y[2], z[2], t[2])
-
-        f3_dx = xt(x[3], y[3], z[3], t[3])
-        f3_dy = yt(x[3], y[3], z[3], t[3])
-        f3_dz = zt(x[3], y[3], z[3], t[3])
-        return f0_dx, f0_dy, f0_dz, f1_dx, f1_dy, f1_dz, f2_dx, f2_dy, f2_dz, f3_dx, f3_dy, f3_dz
-
-    def PredictorCorrector(self, xt, yt, zt, n=100000, T=35):
-        x = numpy.zeros(n + 2)  # x[k] is the solution at time t[k]
-        y = numpy.zeros(n + 2)  # y[k] is the solution at time t[k]
-        z = numpy.zeros(n + 2)  # z[k] is the solution at time t[k]
-        t = numpy.zeros(n + 2)
-        x[0] = self.initialXvalue
-        y[0] = self.initialYvalue
-        z[0] = self.initialZvalue
-        t[0] = 0
-        dt = 0.001  # 0.01
-
-        x, y, z, t = self.Runge_Kutta_Approximation(xt, yt, zt)
-
-        f0_dx, f0_dy, f0_dz, f1_dx, f1_dy, f1_dz, f2_dx, f2_dy, f2_dz, f3_dx, f3_dy, f3_dz = self.first_round(
-            xt, yt, zt, x, y, z, t)
-
-        self.prediction_round(xt, yt, zt, n, x, y, z, t, dt, f0_dx, f0_dy,
-                              f0_dz, f1_dx, f1_dy, f1_dz, f2_dx, f2_dy, f2_dz, f3_dx, f3_dy, f3_dz)
-
-        return x, y, z, t
-
-    def prediction_round(self, xt, yt, zt, n, x, y, z, t, dt, f0_dx, f0_dy, f0_dz, f1_dx, f1_dy, f1_dz, f2_dx, f2_dy, f2_dz, f3_dx, f3_dy, f3_dz):
-        # adams-bashford method AB4 used for standard paramters for the lorenz system as defined above. 
-        for k in range(n-1, 0, -1):
-            x[k+1] = x[k] + (dt/24) * (
-                55*f3_dx - 59 * f2_dx + 37*f1_dx - 9*f0_dx
-            )
-            y[k + 1] = y[k] + (dt / 24) * (
-                55 * f3_dy - 59 * f2_dy + 37 * f1_dy - 9 * f0_dy
-            )
-            z[k + 1] = z[k] + (dt / 24) * (
-                55 * f3_dz - 59 * f2_dz + 37 * f1_dz - 9 * f0_dz
-            )
-
-            f4_dx = xt(
-                x[k+1],
-                y[k+1],
-                z[k+1],
-                t[k+1]
-            )
-            f4_dy = yt(
-                x[k+1],
-                y[k+1],
-                z[k+1],
-                t[k+1]
-            )
-            f4_dz = zt(
-                x[k + 1],
-                y[k + 1],
-                z[k + 1],
-                t[k + 1]
-            )
-            x[k+1] = x[k] + (dt/24) * (9*xt(x[k+1],
-                                            y[k+1],
-                                            z[k+1],
-                                            t[k+1]) + 19*f3_dx - 5*f2_dx + f1_dx
-                                       )
-
-            y[k+1] = y[k] + (dt/24) * (9*yt(x[k+1],
-                                            y[k+1],
-                                            z[k+1],
-                                            t[k+1]) + 19 * f3_dy - 5 * f2_dx + f1_dy
-                                       )
-            z[k+1] = z[k] + (dt/24) * (9*yt(x[k+1], y[k+1],
-                                            z[k+1], t[k+1]) + 19 * f3_dz - 5 * f2_dx + f1_dz)
+    def PredictorCorrector(self, xt, yt, zt, n=10000, T=10):
+        return self.integrate(xt, yt, zt, n, T, predictor_corrector=True)
 
     def solve_system(self):
-        self.states = self.PredictorCorrector(self.xt, self.yt, self.zt)
+        self.states = self.Runge_Kutta_Approximation(self.xt, self.yt, self.zt, n=100000, T=100)
+        self.X, self.Y, self.Z = (axis[0] for axis in self.states[:3])
+        self.startingX, self.startingY = self.X, self.Y
+        self.count = 1
         
     def step_function(self):
-        self.initialXvalue, self.initialYvalue, self.initialZvalue = self.X, self.Y, self.Z
+        self.startingX, self.startingY = self.X, self.Y
         Xval = self.states[0]
         Yval = self.states[1]
         Zval = self.states[2]
-        if self.count < (Xval.size - 1):
+        if self.count < Xval.size:
             self.X = Xval[self.count]
             self.Y = Yval[self.count]
             self.Z = Zval[self.count]
@@ -256,9 +104,8 @@ class Lorenz:
     # this function creates a smoother curve ------------------------------------------------
 
     def DrawToScreen(self, X, Y, MinXvalue, MaxXvalue, MinYvalue, MaxYvalue, width, height):
-        newXposition = self.get_new_x_position(width)
-        newYposition = self.get_new_y_position(height)
-        return (newXposition), (newYposition)
+        return (width * (X-MinXvalue)/(MaxXvalue-MinXvalue),
+                height * (MaxYvalue-Y)/(MaxYvalue-MinYvalue))
 
     def get_new_x_position(self, width):
         newXposition = width * \
@@ -326,6 +173,8 @@ class LorenzApplication:
         self.outputCount = 1
 
     def on_init(self):
+        if pygame is None:
+            raise RuntimeError("Install pygame for the interactive visualisation.")
         pygame.init()
         pygame.display.set_caption('Lorenz Attractor')
         self.displaySurface = pygame.display.set_mode((self.size))
@@ -376,7 +225,7 @@ class LorenzApplication:
                 self.on_event(event)
             self.on_loop()
             self.on_render()
-            self.fpsClock.tick()
+            self.fpsClock.tick(120)
             self.count += 1
         pygame.quit()
 
