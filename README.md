@@ -38,3 +38,5 @@ On the five tested grids, RK4 had a smaller endpoint error than AB4–AM4; at $h
 [Read the mathematical introduction (PDF)](docs/Textbook-Introduction.pdf) · [LaTeX source](docs/Textbook-Introduction.tex).
 
 The companion develops the mathematical foundations, worked examples, figures, implementation changes and limitations.
+
+[Open the worked Python tutorial](Tutorial.ipynb) in Jupyter from the repository root. Run the cells in order to reproduce the figure, investigate the assumptions and run the regression tests.
